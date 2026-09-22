@@ -17,6 +17,9 @@ export PATH="$HOME/.local/bin:$PATH"
 # optionally use .env for variables that shouldn't be committed
 [ -f ~/.env ] && source ~/.env
 
+# Skip the "How is Claude doing this session?" feedback survey
+export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
+
 
 # ==========
 # Dotfiles
