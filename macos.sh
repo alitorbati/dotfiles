@@ -220,12 +220,16 @@ defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 # (e.g. enable Tab in modal dialogs)
 defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 
-# Use scroll gesture with the Ctrl (^) modifier key to zoom, and follow the
-# keyboard focus while zoomed in. No sudo: that would change root's prefs, not
-# yours. These prefs are protected, so like Safari they need Full Disk Access.
+# Use scroll gesture with the Ctrl (^) modifier key to zoom. While zoomed in,
+# the screen moves continuously with the pointer and follows keyboard focus.
+# (closeViewPanningMode: 0 = continuously with pointer, 1 = only when the
+# pointer reaches an edge, 2 = keep the pointer at or near the center)
+# No sudo: that would change root's prefs, not yours. These prefs are
+# protected, so like Safari they need Full Disk Access.
 if defaults write com.apple.universalaccess closeViewScrollWheelToggle -bool true 2>/dev/null; then
   defaults write com.apple.universalaccess HIDScrollZoomModifierMask -int 262144
   defaults write com.apple.universalaccess closeViewZoomFollowsFocus -bool true
+  defaults write com.apple.universalaccess closeViewPanningMode -int 0
 else
   echo -e "\e[33mSkipped screen zoom preferences: your terminal needs Full Disk Access.\e[0m"
   echo "Turn it on in System Settings → Privacy & Security → Full Disk Access, then run this script again."
