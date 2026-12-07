@@ -3,51 +3,131 @@ echo -e "🚀 running"
 # Ask for the administrator password up front
 sudo -v
 
+# Full Disk Access: needed for the Safari and zoom prefs below. macOS never
+# prompts for it and a script can't grant it, so check up front and send the
+# user to the right settings page. These are only readable with Full Disk
+# Access, so reading any of them is the test. (The system privacy database
+# always exists; the per-user one doesn't on newer macOS, so don't use that.)
+if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1 &&
+   ! ls "$HOME/Library/Safari" >/dev/null 2>&1 &&
+   ! ls "$HOME/Library/Containers/com.apple.Safari" >/dev/null 2>&1; then
+  echo -e "\n🔐 \e[33mYour terminal (${TERM_PROGRAM:-unknown app}) doesn't have Full Disk Access.\e[0m"
+  echo "   Without it, the Safari and zoom settings will be skipped."
+  printf "   [o]pen settings and stop here, or [c]ontinue without it? (o/c) "
+  read -r fda_choice
+  if [ "$fda_choice" != "c" ]; then
+    open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
+    echo -e "\n   1. Turn on your terminal app in the list (use + if it's missing)"
+    echo "   2. Choose \"Quit & Reopen\" when macOS asks"
+    echo -e "   3. Run this script again\n"
+    unset fda_choice
+    return 0 2>/dev/null || exit 0
+  fi
+  unset fda_choice
+fi
+
 
 # ==========
 echo -e "\n🍻 brew (be patient)"
 # ==========
 
-# Homebrew: Update or install brew
-brew update || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install.sh)"
+# Read N keypresses silently into $REPLY (works in zsh and bash)
+_checklist_key() {
+  if [ -n "$ZSH_VERSION" ]; then read -rsk "$1"; else IFS= read -rsn "$1"; fi
+}
 
-# Install useful formulae
-# brew install \
-  # node@14 \
-  # nikto \
-  # wget \
-  # git \
-  # go \
-  # awscli \
-  # jq \
-  # phantomjs \
-  # openjdk \
-  # yarn \
+# Interactive checklist: ↑/↓ (or j/k) to move, space to toggle, a = all, n = none, enter to submit.
+# Usage: checklist [--off] "Title" item1 item2 ...
+# Selected items end up in the CHECKLIST_SELECTED array. Everything starts checked,
+# or unchecked with --off.
+checklist() {
+  [ -n "$ZSH_VERSION" ] && setopt localoptions ksharrays
+  local initial=1
+  [ "$1" = "--off" ] && { initial=0; shift; }
+  local title="$1"; shift
+  local -a items checked
+  items=("$@")
+  local count=${#items[@]} cursor=0 i box pointer
+  for ((i = 0; i < count; i++)); do checked[i]=$initial; done
 
-# Install useful applications
-# brew install --cask \
-  # 1password \
-  # docker \
-  # dropbox \
-  # google-chrome \
-  # hand-mirror \
-  # iterm2 \
-  # mullvadvpn \
-  # numi \
-  # pika \
-  # plex-media-server \
-  # signal \
-  # slack \
-  # spotify \
-  # the-unarchiver \
-  # transmission \
-  # visual-studio-code \
-  # vlc \
-  # zoom \
+  # Only prompt when attached to a terminal; otherwise keep the defaults
+  if [ -t 0 ]; then
+    printf '\n%b \e[2m(↑/↓ move · space toggle · a all · n none · enter submit)\e[0m\n' "$title"
+    while true; do
+      for ((i = 0; i < count; i++)); do
+        box="[ ]"; pointer=" "
+        (( checked[i] )) && box="[\e[32mx\e[0m]"
+        (( i == cursor )) && pointer="\e[36m❯\e[0m"
+        printf '\e[2K %b %b %s\n' "$pointer" "$box" "${items[i]}"
+      done
 
-# Install coding font
-# brew tap homebrew/cask-fonts
-# brew install font-monaspace
+      _checklist_key 1
+      case "$REPLY" in
+        $'\e')
+          _checklist_key 2
+          case "$REPLY" in
+            '[A') cursor=$(( (cursor - 1 + count) % count )) ;;
+            '[B') cursor=$(( (cursor + 1) % count )) ;;
+          esac ;;
+        k) cursor=$(( (cursor - 1 + count) % count )) ;;
+        j) cursor=$(( (cursor + 1) % count )) ;;
+        ' ') checked[cursor]=$(( 1 - checked[cursor] )) ;;
+        a) for ((i = 0; i < count; i++)); do checked[i]=1; done ;;
+        n) for ((i = 0; i < count; i++)); do checked[i]=0; done ;;
+        ''|$'\n'|$'\r') break ;;
+      esac
+
+      # Move back up to redraw the list in place
+      printf '\e[%dA' "$count"
+    done
+  fi
+
+  CHECKLIST_SELECTED=()
+  for ((i = 0; i < count; i++)); do
+    (( checked[i] )) && CHECKLIST_SELECTED+=("${items[i]}")
+  done
+  return 0
+}
+
+# Pick formulae and applications up front so the rest can run unattended
+checklist --off "🍺 Useful formulae" \
+  git \
+  go \
+  awscli
+formulae=("${CHECKLIST_SELECTED[@]}")
+
+checklist --off "📦 Useful applications" \
+  1password \
+  claude-code \
+  docker \
+  google-chrome \
+  iterm2 \
+  numi \
+  slack \
+  the-unarchiver \
+  zoom
+casks=("${CHECKLIST_SELECTED[@]}")
+
+# Homebrew: install brew if it's missing, then update it
+if ! command -v brew >/dev/null 2>&1; then
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  # A fresh install isn't on the PATH yet: /opt/homebrew on Apple Silicon, /usr/local on Intel
+  if [ -x /opt/homebrew/bin/brew ]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+  elif [ -x /usr/local/bin/brew ]; then
+    eval "$(/usr/local/bin/brew shellenv)"
+  fi
+fi
+brew update
+
+# Install selected formulae
+[ ${#formulae[@]} -gt 0 ] && brew install "${formulae[@]}"
+
+# Install selected applications
+[ ${#casks[@]} -gt 0 ] && brew install --cask "${casks[@]}"
+
+unset -f checklist _checklist_key
+unset CHECKLIST_SELECTED formulae casks
 
 # Remove outdated versions from the cellar
 brew cleanup
@@ -58,9 +138,17 @@ echo -e "\n💻 app prefs"
 # ==========
 
 # Enable the Develop menu and the Web Inspector in Safari
-defaults write com.apple.Safari IncludeDevelopMenu -bool true
-defaults write com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey -bool true
-defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled -bool true
+# Safari's prefs live in a sandboxed container that only a terminal with
+# Full Disk Access can write to, so check first instead of erroring out
+if defaults write com.apple.Safari IncludeDevelopMenu -bool true 2>/dev/null; then
+  defaults write com.apple.Safari WebKitDeveloperExtrasEnabledPreferenceKey -bool true
+  defaults write com.apple.Safari com.apple.Safari.ContentPageGroupIdentifier.WebKit2DeveloperExtrasEnabled -bool true
+else
+  # Not sandboxed: still turns on the Develop menu without Full Disk Access
+  defaults write com.apple.Safari.SandboxBroker ShowDevelopMenu -bool true
+  echo -e "\e[33m⚠️  Skipped Safari Web Inspector prefs: give your terminal Full Disk Access\e[0m"
+  echo -e "   (System Settings → Privacy & Security → Full Disk Access), then re-run"
+fi
 
 # Prevent Photos from opening automatically when devices are plugged in
 defaults -currentHost write com.apple.ImageCapture disableHotPlug -bool true
@@ -74,9 +162,9 @@ defaults write com.google.Chrome.canary AppleEnableSwipeNavigateWithScrolls -boo
 echo -e "\n🍏 system prefs"
 # ==========
 
-# Close any open System Preferences panes, to prevent them from overriding
+# Close System Settings, to prevent it from overriding
 # settings we’re about to change
-osascript -e 'tell application "System Preferences" to quit'
+osascript -e 'tell application "System Settings" to quit'
 
 # Expand save panel by default
 defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode -bool true
@@ -84,9 +172,6 @@ defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode2 -bool true
 
 # Save to disk (not to iCloud) by default
 defaults write NSGlobalDomain NSDocumentSaveNewDocumentsToCloud -bool false
-
-# Disable the “Are you sure you want to open this application?” dialog
-defaults write com.apple.LaunchServices LSQuarantine -bool false
 
 # Automatically quit printer app once the print jobs complete
 defaults write com.apple.print.PrintingPrefs "Quit When Finished" -bool true
@@ -114,19 +199,22 @@ defaults write -g com.apple.trackpad.scaling 3
 defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad Clicking -bool true
 defaults write com.apple.AppleMultitouchTrackpad Clicking -bool true
 defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
-defaults -currentHost write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 defaults write NSGlobalDomain com.apple.mouse.tapBehavior -int 1
 
 # Enable full keyboard access for all controls
 # (e.g. enable Tab in modal dialogs)
 defaults write NSGlobalDomain AppleKeyboardUIMode -int 3
 
-# Use scroll gesture with the Ctrl (^) modifier key to zoom
-sudo defaults write com.apple.universalaccess closeViewScrollWheelToggle -bool true
-sudo defaults write com.apple.universalaccess HIDScrollZoomModifierMask -int 262144
-
-# Follow the keyboard focus while zoomed in
-sudo defaults write com.apple.universalaccess closeViewZoomFollowsFocus -bool true
+# Use scroll gesture with the Ctrl (^) modifier key to zoom, and follow the
+# keyboard focus while zoomed in. No sudo: that would change root's prefs, not
+# yours. These prefs are protected, so like Safari they need Full Disk Access.
+if defaults write com.apple.universalaccess closeViewScrollWheelToggle -bool true 2>/dev/null; then
+  defaults write com.apple.universalaccess HIDScrollZoomModifierMask -int 262144
+  defaults write com.apple.universalaccess closeViewZoomFollowsFocus -bool true
+else
+  echo -e "\e[33m⚠️  Skipped zoom prefs: give your terminal Full Disk Access\e[0m"
+  echo -e "   (System Settings → Privacy & Security → Full Disk Access), then re-run"
+fi
 
 # Disable press-and-hold for keys in favor of key repeat
 defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
@@ -145,25 +233,32 @@ defaults write NSGlobalDomain AppleShowAllExtensions -bool true
 defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
 defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
 
+# Finder icon view settings, edited straight in Finder's plist.
+# On a fresh Mac these keys may not exist yet, so add them when "Set" fails.
+_finder_plist() {  # _finder_plist :Path:To:key type value
+  /usr/libexec/PlistBuddy -c "Set $1 $3" "$HOME/Library/Preferences/com.apple.finder.plist" 2>/dev/null ||
+    /usr/libexec/PlistBuddy -c "Add $1 $2 $3" "$HOME/Library/Preferences/com.apple.finder.plist" >/dev/null 2>&1
+}
+for view in DesktopViewSettings FK_StandardViewSettings StandardViewSettings; do
+  # Make sure the parent dictionaries exist (no-op if they already do)
+  /usr/libexec/PlistBuddy -c "Add :$view dict" "$HOME/Library/Preferences/com.apple.finder.plist" >/dev/null 2>&1
+  /usr/libexec/PlistBuddy -c "Add :$view:IconViewSettings dict" "$HOME/Library/Preferences/com.apple.finder.plist" >/dev/null 2>&1
+  # Enable snap-to-grid for icons on the desktop and in other icon views
+  _finder_plist ":$view:IconViewSettings:arrangeBy" string grid
+  # Increase grid spacing for icons on the desktop and in other icon views
+  _finder_plist ":$view:IconViewSettings:gridSpacing" real 100
+done
 # Show item info to the right of the icons on the desktop
-/usr/libexec/PlistBuddy -c "Set DesktopViewSettings:IconViewSettings:labelOnBottom false" ~/Library/Preferences/com.apple.finder.plist
-
-# Enable snap-to-grid for icons on the desktop and in other icon views
-/usr/libexec/PlistBuddy -c "Set :DesktopViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :FK_StandardViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :StandardViewSettings:IconViewSettings:arrangeBy grid" ~/Library/Preferences/com.apple.finder.plist
-
-# Increase grid spacing for icons on the desktop and in other icon views
-/usr/libexec/PlistBuddy -c "Set :DesktopViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :FK_StandardViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
-/usr/libexec/PlistBuddy -c "Set :StandardViewSettings:IconViewSettings:gridSpacing 100" ~/Library/Preferences/com.apple.finder.plist
+_finder_plist ":DesktopViewSettings:IconViewSettings:labelOnBottom" bool false
+unset -f _finder_plist
+unset view
 
 # Finder window default view style
 # Icon View   : `icnv`
 # List View   : `Nlsv`
 # Column View : `clmv`
 # Cover Flow  : `Flwv`
-defaults write com.apple.Finder FXPreferredViewStyle clmv
+defaults write com.apple.finder FXPreferredViewStyle clmv
 
 # Finder window default folder path
 # Computer     : `PfCm`
@@ -207,11 +302,10 @@ defaults write com.apple.dock "autohide-time-modifier" -float 0.4
 #  4: Desktop
 #  5: Start screen saver
 #  6: Disable screen saver
-#  7: Dashboard
 # 10: Put display to sleep
-# 11: Launchpad
 # 12: Notification Center
 # 13: Lock Screen
+# 14: Quick Note
 # Top left screen corner → Put display to sleep
 defaults write com.apple.dock wvous-tl-corner -int 10
 defaults write com.apple.dock wvous-tl-modifier -int 0
@@ -225,15 +319,17 @@ defaults write com.apple.dock wvous-bl-modifier -int 0
 defaults write com.apple.dock wvous-br-corner -int 0
 defaults write com.apple.dock wvous-br-modifier -int 0
 
-# Set date/time format
-# https://www.tech-otaku.com/mac/setting-the-date-and-time-format-for-the-macos-menu-bar-clock-using-terminal/
-defaults write com.apple.menuextra.clock DateFormat -string "h:mm"
+# Menu bar clock: just the time, like "9:41"
+# (ShowDate: 0 = when space allows, 1 = always, 2 = never)
+defaults write com.apple.menuextra.clock ShowAMPM -bool false
+defaults write com.apple.menuextra.clock ShowDayOfWeek -bool false
+defaults write com.apple.menuextra.clock ShowDate -int 2
 
-# Show bettery percentage in menu
-defaults write com.apple.menuextra.battery ShowPercent -string "YES"
+# Show battery percentage in menu bar
+defaults -currentHost write com.apple.controlcenter BatteryShowPercentage -bool true
 
 # Turn on dark mode
-osascript -l JavaScript -e "Application('System Events').appearancePreferences.darkMode = true"
+osascript -l JavaScript -e "Application('System Events').appearancePreferences.darkMode = true" >/dev/null
 
 # Disable user interface sound effects
 defaults write com.apple.systemsound "com.apple.sound.uiaudio.enabled" -int 0
@@ -260,8 +356,8 @@ defaults write com.googlecode.iterm2.plist PrefsCustomFolder -string "https://ra
 # Tell iTerm2 to use the custom preferences in the directory
 defaults write com.googlecode.iterm2.plist LoadPrefsFromCustomFolder -bool true
 
-# Kill System UI for some of these changes to take affect
-killall SystemUIServer
+# Restart the menu bar, Finder and Dock so these changes take effect
+killall SystemUIServer Finder Dock 2>/dev/null
 
 
 # ==========
