@@ -362,12 +362,9 @@ echo -e "\n\e[1mTerminal setup\e[0m"
 # use zsh as default shell if it's not already
 [ "$SHELL" != "/bin/zsh" ] && chsh -s $(which zsh)
 
-# Snazzy theme
-# https://github.com/sindresorhus/terminal-snazzy
-# curl -sL --remote-name https://github.com/sindresorhus/terminal-snazzy/raw/main/Snazzy.terminal
-# open Snazzy.terminal
-# osascript -e 'tell application "Terminal" to set default settings to settings set "Snazzy"'
-# rm Snazzy.terminal
+# Use Terminal's built-in "Clear Dark" profile for new and startup windows
+defaults write com.apple.Terminal "Default Window Settings" -string "Clear Dark"
+defaults write com.apple.Terminal "Startup Window Settings" -string "Clear Dark"
 
 # Custom iTerm2 preferences are already in the root directory and include Snazzy theme
 # http://stratus3d.com/blog/2015/02/28/sync-iterm2-profile-with-dotfiles-repository/
