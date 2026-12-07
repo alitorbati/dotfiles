@@ -92,12 +92,13 @@ checklist() {
 # Pick formulae and applications up front so the rest can run unattended
 checklist --off "🍺 Useful formulae" \
   git \
-  go \
+  gh \
   awscli
 formulae=("${CHECKLIST_SELECTED[@]}")
 
 checklist --off "📦 Useful applications" \
   1password \
+  anomaly-hex \
   claude-code \
   docker \
   google-chrome \
