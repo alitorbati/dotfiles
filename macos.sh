@@ -226,8 +226,8 @@ defaults write NSGlobalDomain InitialKeyRepeat -int 15
 # Disable the warning when changing a file extension
 defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false
 
-# Finder: show all filename extensions
-defaults write NSGlobalDomain AppleShowAllExtensions -bool true
+# Finder: hide filename extensions (e.g. no .app after app names)
+defaults write NSGlobalDomain AppleShowAllExtensions -bool false
 
 # Avoid creating .DS_Store files on network, USB volumes
 defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true

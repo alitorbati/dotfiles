@@ -1,20 +1,22 @@
 # dotfiles
 
-## about
+## About
 
-the `.*` files are destructively downloaded to the root directory. they will overwrite existing files. `macos.sh` installs and configures a bunch of stuff, then gets deleted.
+The `.*` files are downloaded to the home directory and overwrite any existing files with the same names. `macos.sh` installs apps and configures macOS, then is deleted.
 
-## how to use
+## Installation
 
-### option 1: execute immediately
+### Option 1: Run immediately
 
-`cd; curl -#L https://github.com/alitorbati/dotfiles/tarball/main | tar -xzv --strip-components 1 --exclude={'README.md','install.sh','iterm2.plist'}; source macos.sh; rm macos.sh;`
+```sh
+cd; curl -#L https://github.com/alitorbati/dotfiles/tarball/main | tar -xzv --strip-components 1 --exclude={'README.md','install.sh','iterm2.plist'}; source macos.sh; rm macos.sh;
+```
 
-Subsequently use the `dotfiles` alias to execute that command.
+Afterward, use the `dotfiles` alias to run the same command again.
 
-### option 2: download, modify, and execute
+### Option 2: Clone, modify, and run
 
-1. `git clone` blah blah
-1. `cd` into the new dir
-1. modify stuff as needed
-1. run `source macos.sh` to execute
+1. `git clone https://github.com/alitorbati/dotfiles.git ~/dotfiles`
+2. `cd ~/dotfiles`
+3. Modify files as needed
+4. `source macos.sh`
