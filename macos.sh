@@ -1,7 +1,18 @@
-echo -e "🚀 running"
-
-# Ask for the administrator password up front
-sudo -v
+echo -e "\e[1mmacOS setup\e[0m"
+echo "This script will:"
+echo "  - Install Homebrew, plus any formulae and apps you choose"
+echo "  - Change app and system preferences (Finder, Dock, Safari, menu bar and more)"
+echo "  - Make zsh your default shell and load the iTerm2 preferences from this repo"
+echo "  - Restart Finder, the Dock and the menu bar"
+echo "Some steps may ask for your password."
+printf "Continue? [y/N] "
+read -r setup_choice
+if [ "$setup_choice" != "y" ] && [ "$setup_choice" != "Y" ]; then
+  unset setup_choice
+  echo "Cancelled. Nothing was changed."
+  return 0 2>/dev/null || exit 0
+fi
+unset setup_choice
 
 # Full Disk Access: needed for the Safari and zoom prefs below. macOS never
 # prompts for it and a script can't grant it, so check up front and send the
@@ -11,15 +22,15 @@ sudo -v
 if ! head -c1 "/Library/Application Support/com.apple.TCC/TCC.db" >/dev/null 2>&1 &&
    ! ls "$HOME/Library/Safari" >/dev/null 2>&1 &&
    ! ls "$HOME/Library/Containers/com.apple.Safari" >/dev/null 2>&1; then
-  echo -e "\n🔐 \e[33mYour terminal (${TERM_PROGRAM:-unknown app}) doesn't have Full Disk Access.\e[0m"
-  echo "   Without it, the Safari and zoom settings will be skipped."
-  printf "   [o]pen settings and stop here, or [c]ontinue without it? (o/c) "
+  echo -e "\n\e[33mYour terminal (${TERM_PROGRAM:-unknown app}) doesn't have Full Disk Access.\e[0m"
+  echo "Without it, the Safari and screen zoom settings will be skipped."
+  printf "Open settings and stop here, or continue without it? [o/c] "
   read -r fda_choice
   if [ "$fda_choice" != "c" ]; then
     open "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
-    echo -e "\n   1. Turn on your terminal app in the list (use + if it's missing)"
-    echo "   2. Choose \"Quit & Reopen\" when macOS asks"
-    echo -e "   3. Run this script again\n"
+    echo -e "\n1. Turn on your terminal app in the list (use + if it's missing)."
+    echo "2. Choose \"Quit & Reopen\" when macOS asks."
+    echo -e "3. Run this script again.\n"
     unset fda_choice
     return 0 2>/dev/null || exit 0
   fi
@@ -28,7 +39,7 @@ fi
 
 
 # ==========
-echo -e "\n🍻 brew (be patient)"
+echo -e "\n\e[1mApplications and tools\e[0m"
 # ==========
 
 # Read N keypresses silently into $REPLY (works in zsh and bash)
@@ -90,13 +101,14 @@ checklist() {
 }
 
 # Pick formulae and applications up front so the rest can run unattended
-checklist --off "🍺 Useful formulae" \
+checklist --off "Formulae to install" \
   git \
   gh \
+  node \
   awscli
 formulae=("${CHECKLIST_SELECTED[@]}")
 
-checklist --off "📦 Useful applications" \
+checklist --off "Applications to install" \
   1password \
   anomaly-hex \
   claude-code \
@@ -132,10 +144,11 @@ unset CHECKLIST_SELECTED formulae casks
 
 # Remove outdated versions from the cellar
 brew cleanup
+echo -e "\e[32mDone.\e[0m"
 
 
 # ==========
-echo -e "\n💻 app prefs"
+echo -e "\n\e[1mApplication preferences\e[0m"
 # ==========
 
 # Enable the Develop menu and the Web Inspector in Safari
@@ -147,8 +160,8 @@ if defaults write com.apple.Safari IncludeDevelopMenu -bool true 2>/dev/null; th
 else
   # Not sandboxed: still turns on the Develop menu without Full Disk Access
   defaults write com.apple.Safari.SandboxBroker ShowDevelopMenu -bool true
-  echo -e "\e[33m⚠️  Skipped Safari Web Inspector prefs: give your terminal Full Disk Access\e[0m"
-  echo -e "   (System Settings → Privacy & Security → Full Disk Access), then re-run"
+  echo -e "\e[33mSkipped Safari Web Inspector preferences: your terminal needs Full Disk Access.\e[0m"
+  echo "Turn it on in System Settings → Privacy & Security → Full Disk Access, then run this script again."
 fi
 
 # Prevent Photos from opening automatically when devices are plugged in
@@ -157,10 +170,11 @@ defaults -currentHost write com.apple.ImageCapture disableHotPlug -bool true
 # Disable the all too sensitive backswipe on trackpads
 defaults write com.google.Chrome AppleEnableSwipeNavigateWithScrolls -bool false
 defaults write com.google.Chrome.canary AppleEnableSwipeNavigateWithScrolls -bool false
+echo -e "\e[32mDone.\e[0m"
 
 
 # ==========
-echo -e "\n🍏 system prefs"
+echo -e "\n\e[1mSystem preferences\e[0m"
 # ==========
 
 # Close System Settings, to prevent it from overriding
@@ -213,8 +227,8 @@ if defaults write com.apple.universalaccess closeViewScrollWheelToggle -bool tru
   defaults write com.apple.universalaccess HIDScrollZoomModifierMask -int 262144
   defaults write com.apple.universalaccess closeViewZoomFollowsFocus -bool true
 else
-  echo -e "\e[33m⚠️  Skipped zoom prefs: give your terminal Full Disk Access\e[0m"
-  echo -e "   (System Settings → Privacy & Security → Full Disk Access), then re-run"
+  echo -e "\e[33mSkipped screen zoom preferences: your terminal needs Full Disk Access.\e[0m"
+  echo "Turn it on in System Settings → Privacy & Security → Full Disk Access, then run this script again."
 fi
 
 # Disable press-and-hold for keys in favor of key repeat
@@ -320,11 +334,11 @@ defaults write com.apple.dock wvous-bl-modifier -int 0
 defaults write com.apple.dock wvous-br-corner -int 0
 defaults write com.apple.dock wvous-br-modifier -int 0
 
-# Menu bar clock: just the time, like "9:41"
+# Menu bar clock: date and time without AM/PM, like "Dec 7  9:41"
 # (ShowDate: 0 = when space allows, 1 = always, 2 = never)
 defaults write com.apple.menuextra.clock ShowAMPM -bool false
 defaults write com.apple.menuextra.clock ShowDayOfWeek -bool false
-defaults write com.apple.menuextra.clock ShowDate -int 2
+defaults write com.apple.menuextra.clock ShowDate -int 1
 
 # Show battery percentage in menu bar
 defaults -currentHost write com.apple.controlcenter BatteryShowPercentage -bool true
@@ -334,10 +348,11 @@ osascript -l JavaScript -e "Application('System Events').appearancePreferences.d
 
 # Disable user interface sound effects
 defaults write com.apple.systemsound "com.apple.sound.uiaudio.enabled" -int 0
+echo -e "\e[32mDone.\e[0m"
 
 
 # ==========
-echo -e "\n🧰 terminal setup"
+echo -e "\n\e[1mTerminal setup\e[0m"
 # ==========
 
 # use zsh as default shell if it's not already
@@ -359,9 +374,10 @@ defaults write com.googlecode.iterm2.plist LoadPrefsFromCustomFolder -bool true
 
 # Restart the menu bar, Finder and Dock so these changes take effect
 killall SystemUIServer Finder Dock 2>/dev/null
+echo -e "\e[32mDone.\e[0m"
 
 
 # ==========
 # \e[32m means green, \e[0m means reset color
-echo -e "\n✨ \e[32mall done \e[0m✨ please \e[33mrestart\e[0m for good measure\n"
+echo -e "\n\e[32mAll done.\e[0m Restart your Mac so every change takes effect.\n"
 # ==========
