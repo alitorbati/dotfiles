@@ -9,7 +9,7 @@ The `.*` files are downloaded to the home directory and overwrite any existing f
 ### Option 1: Run immediately
 
 ```sh
-cd; curl -#L https://github.com/alitorbati/dotfiles/tarball/main | tar -xzv --strip-components 1 --exclude={'README.md','install.sh','iterm2.plist'}; source macos.sh; rm macos.sh;
+cd; curl -#L https://github.com/alitorbati/dotfiles/tarball/main | tar -xzv --strip-components 1 --exclude={'README.md','install.sh'}; source macos.sh; rm macos.sh;
 ```
 
 Afterward, use the `dotfiles` alias to run the same command again.

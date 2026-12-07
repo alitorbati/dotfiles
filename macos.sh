@@ -2,7 +2,7 @@ echo -e "\e[1mmacOS setup\e[0m"
 echo "This script will:"
 echo "  - Install Homebrew, plus any formulae and apps you choose"
 echo "  - Change app and system preferences (Finder, Dock, Safari, menu bar and more)"
-echo "  - Make zsh your default shell and load the iTerm2 preferences from this repo"
+echo "  - Make zsh your default shell and set Terminal to the Clear Dark profile"
 echo "  - Restart Finder, the Dock and the menu bar"
 echo "Some steps may ask for your password."
 printf "Continue? [y/N] "
@@ -114,7 +114,6 @@ checklist --off "Applications to install" \
   claude-code \
   docker \
   google-chrome \
-  iterm2 \
   numi \
   slack \
   the-unarchiver \
@@ -365,13 +364,6 @@ echo -e "\n\e[1mTerminal setup\e[0m"
 # Use Terminal's built-in "Clear Dark" profile for new and startup windows
 defaults write com.apple.Terminal "Default Window Settings" -string "Clear Dark"
 defaults write com.apple.Terminal "Startup Window Settings" -string "Clear Dark"
-
-# Custom iTerm2 preferences are already in the root directory and include Snazzy theme
-# http://stratus3d.com/blog/2015/02/28/sync-iterm2-profile-with-dotfiles-repository/
-# Specify the preferences directory
-defaults write com.googlecode.iterm2.plist PrefsCustomFolder -string "https://raw.githubusercontent.com/alitorbati/dotfiles/main/iterm2.plist"
-# Tell iTerm2 to use the custom preferences in the directory
-defaults write com.googlecode.iterm2.plist LoadPrefsFromCustomFolder -bool true
 
 # Restart the menu bar, Finder and Dock so these changes take effect
 killall SystemUIServer Finder Dock 2>/dev/null
