@@ -294,6 +294,13 @@ defaults write com.apple.finder "ShowExternalHardDrivesOnDesktop" -bool false
 # Disable the warning before emptying the Trash
 defaults write com.apple.finder WarnOnEmptyTrash -bool false
 
+# Save screenshots to a Screenshots folder in iCloud Drive. Create it first:
+# macOS falls back to the Desktop if the folder doesn't exist.
+screenshots_dir="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Screenshots"
+mkdir -p "$screenshots_dir"
+defaults write com.apple.screencapture location -string "$screenshots_dir"
+unset screenshots_dir
+
 # Set the icon size of Dock items to x pixels
 defaults write com.apple.dock tilesize -int 40
 
