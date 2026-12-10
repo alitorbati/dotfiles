@@ -116,7 +116,8 @@ checklist --off "Applications to install" \
   google-chrome \
   numi \
   slack \
-  the-unarchiver \
+  tableplus \
+  visual-studio-code \
   zoom
 casks=("${CHECKLIST_SELECTED[@]}")
 
